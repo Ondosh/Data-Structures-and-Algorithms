@@ -5,6 +5,7 @@
 #include <string>
 #include <stdexcept> // std::out_of_range
 #include <algorithm> // std::min
+#include <limits>    // std::numeric_limits — "бесконечность" в tournamentSortSimple
 
 // =========================================================================
 // ЗАДАЧА 4. БИНАРНОЕ ДЕРЕВО НА МАССИВЕ
@@ -14,7 +15,9 @@
 //   б) добавление            — insert
 //   в) удаление              — remove
 //   г) элемент по индексу    — get, left, right, parent
-//   д) турнирная сортировка  — tournamentSort
+//   д) турнирная сортировка  — tournamentSort (в дереве номера участников,
+//                              любой тип, устойчивая) и tournamentSortSimple
+//                              (в дереве сами числа, только для чисел)
 //
 // То же дерево, что в задаче 1 (вставка по уровням, дерево всегда полное),
 // но вместо узлов с указателями left/right все значения лежат подряд
@@ -378,7 +381,93 @@ public:
         arr = sorted;
     }
 
+    // -----------------------------------------------------------------
+    // ТУРНИРНАЯ СОРТИРОВКА — УПРОЩЁННЫЙ ВАРИАНТ
+    // -----------------------------------------------------------------
+    // Тот же турнир, но в дереве лежат САМИ ЧИСЛА, а не номера участников:
+    //   листья [n-1 .. 2n-2] — числа массива, матчи [0 .. n-2] — минимум детей.
+    // Выбывший лист помечаем "бесконечностью" INF — самым большим числом
+    // типа T. INF проигрывает любому настоящему числу.
+    //
+    // Без номеров мы не знаем сразу, в каком листе победитель. Находим
+    // спуском от корня: каждый матч равен одному из детей, поэтому идём
+    // в ребёнка с тем же числом, пока не дойдём до листа. Это ещё ~log2 n
+    // шагов за раунд, сложность остаётся O(n log n).
+    //
+    // Пример [5, 3, 8, 1, 9], раунд 1: в корне 1, спуск [0] -> [1] -> [3] -> [7]
+    // (везде 1), tree[7] = INF, путь вверх: [3] = 9, [1] = 5, [0] = 3.
+    //
+    // Ограничения по сравнению с tournamentSort:
+    //   * только числовые T — нужна std::numeric_limits<T>::max();
+    //   * неустойчивая: при равных детях спускаемся влево, а это не обязательно
+    //     лист того, кто стоял в массиве раньше (для чисел это не видно).
+    // Если в данных есть само INF (например, INT_MAX), ответ всё равно верный:
+    // INF попадает в корень, только когда все оставшиеся числа равны INF.
+    //
+    // trace = true печатает дерево после построения и после каждого раунда.
+    static void tournamentSortSimple(std::vector<T>& arr, bool trace = false) {
+        static_assert(std::numeric_limits<T>::is_specialized,
+                      "tournamentSortSimple работает только с числами: нужна numeric_limits<T>::max()");
+        const size_t n = arr.size();
+        if (n < 2) return;
+        const T INF = std::numeric_limits<T>::max();
+
+        std::vector<T> tree(2 * n - 1);
+
+        // ---- 1) Листья и первый розыгрыш всех матчей ----
+        for (size_t j = 0; j < n; ++j) {
+            tree[n - 1 + j] = arr[j];
+        }
+        for (size_t i = n - 1; i-- > 0; ) {           // i = n-2, ..., 0
+            tree[i] = std::min(tree[leftIndex(i)], tree[rightIndex(i)]);
+        }
+        if (trace) {
+            std::cout << "  построили турнир, победитель " << tree[0] << ":\n";
+            printTournamentSimple(tree);
+        }
+
+        // ---- 2) n раундов ----
+        for (size_t k = 0; k < n; ++k) {
+            T winner = tree[0];
+            arr[k] = winner;  // можно писать сразу: в дереве свои копии чисел
+
+            // Спуск от корня к листу победителя: идём в ребёнка с тем же числом
+            size_t pos = 0;
+            while (pos < n - 1) {                     // pos < n-1 — это матч, не лист
+                pos = (tree[leftIndex(pos)] == winner) ? leftIndex(pos) : rightIndex(pos);
+            }
+            tree[pos] = INF;                          // выбыл
+
+            // Переигрываем только путь от этого листа к корню
+            while (pos > 0) {
+                pos = parentIndex(pos);
+                tree[pos] = std::min(tree[leftIndex(pos)], tree[rightIndex(pos)]);
+            }
+
+            if (trace) {
+                std::cout << "  раунд " << k + 1 << ": забрали " << winner;
+                if (k + 1 < n) std::cout << ", новый победитель " << tree[0];
+                std::cout << "\n";
+                printTournamentSimple(tree);
+            }
+        }
+    }
+
 private:
+    // Печать упрощённого турнирного дерева по уровням: число или "-" (INF)
+    static void printTournamentSimple(const std::vector<T>& tree) {
+        const T INF = std::numeric_limits<T>::max();
+        for (size_t begin = 0; begin < tree.size(); begin = 2 * begin + 1) {
+            size_t end = std::min(2 * begin + 1, tree.size());
+            std::cout << "    ";
+            for (size_t i = begin; i < end; ++i) {
+                if (tree[i] == INF) std::cout << "- ";
+                else std::cout << tree[i] << " ";
+            }
+            std::cout << "\n";
+        }
+    }
+
     // Печать турнирного дерева по уровням: значение победителя или "-"
     static void printTournament(const std::vector<size_t>& tree, const std::vector<T>& arr) {
         const size_t NONE = static_cast<size_t>(-1);

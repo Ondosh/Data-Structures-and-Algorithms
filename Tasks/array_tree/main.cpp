@@ -3,6 +3,10 @@
 #include <string>
 #include <random>
 #include <algorithm> // std::sort — эталон для проверки сортировки
+#include <limits>    // std::numeric_limits<int>::max() в тестах
+#include <chrono>    // таймер для сортировок на 15000 элементах
+#include <iomanip>   // std::setprecision
+#include <sstream>   // std::ostringstream
 
 #ifdef _WIN32
 #include <windows.h>
@@ -159,6 +163,101 @@ void testTournamentSort() {
     std::cout << "\n";
 }
 
+// ---------------- д) Турнирная сортировка, упрощённый вариант ----------------
+void checkSortSimple(const std::string& name, std::vector<int> arr) {
+    std::vector<int> expected = arr;
+    std::sort(expected.begin(), expected.end());
+    ArrayBinaryTree<int>::tournamentSortSimple(arr);
+    check(name, arr, expected);
+}
+
+void testTournamentSortSimple() {
+    std::cout << "=========== ТУРНИРНАЯ СОРТИРОВКА (УПРОЩЁННАЯ) ===========\n\n";
+
+    std::cout << "Пошагово для [5, 3, 8, 1, 9] (в дереве сами числа, \"-\" — INF, выбыл):\n";
+    std::vector<int> demo = {5, 3, 8, 1, 9};
+    ArrayBinaryTree<int>::tournamentSortSimple(demo, true);
+    check("результат", demo, {1, 3, 5, 8, 9});
+    std::cout << "\n";
+
+    checkSortSimple("обычный          ", {5, 3, 8, 1, 9, 2, 7});
+    checkSortSimple("уже отсортирован ", {1, 2, 3, 4, 5});
+    checkSortSimple("в обратном порядке", {5, 4, 3, 2, 1});
+    checkSortSimple("с повторами      ", {4, 1, 4, 2, 1, 4});
+    checkSortSimple("отрицательные    ", {0, -3, 7, -1, -3});
+    checkSortSimple("с INT_MAX        ", {7, std::numeric_limits<int>::max(), 1,
+                                          std::numeric_limits<int>::max(), 3});
+    checkSortSimple("два элемента     ", {2, 1});
+    checkSortSimple("один элемент     ", {42});
+    checkSortSimple("пустой           ", {});
+
+    std::vector<double> reals = {2.5, -1.0, 3.75, 0.0, -1.0};
+    ArrayBinaryTree<double>::tournamentSortSimple(reals);
+    check("double: -1 -1 0 2.5 3.75",
+          reals == std::vector<double>{-1.0, -1.0, 0.0, 2.5, 3.75});
+
+    // Случайные массивы всех размеров: мало разных значений (много повторов)
+    // и иногда INT_MAX — то же число, что служит "бесконечностью"
+    std::mt19937 rng(2024);
+    std::uniform_int_distribution<int> small(-5, 5);
+    bool allOk = true;
+    for (int size = 0; size <= 300; ++size) {
+        std::vector<int> arr(size);
+        for (int& x : arr) x = (rng() % 10 == 0) ? std::numeric_limits<int>::max() : small(rng);
+        std::vector<int> expected = arr;
+        std::sort(expected.begin(), expected.end());
+        ArrayBinaryTree<int>::tournamentSortSimple(arr);
+        if (arr != expected) allOk = false;
+    }
+    check("случайные массивы 0..300 (повторы и INT_MAX) совпадают с std::sort", allOk);
+    std::cout << "\n";
+}
+
+// ---------------- Обе турнирные сортировки на 15000 элементах, с таймером ----------------
+// Обе сортируют ОДИН И ТОТ ЖЕ случайный массив (каждая свою копию),
+// результат сверяется с std::sort, время меряется std::chrono::steady_clock.
+template <typename Sort>
+double timeSortMs(std::vector<int>& arr, Sort sort) {
+    auto start = std::chrono::steady_clock::now();
+    sort(arr);
+    auto finish = std::chrono::steady_clock::now();
+    return std::chrono::duration<double, std::milli>(finish - start).count();
+}
+
+// Время в миллисекундах с тремя знаками после запятой
+std::string formatMs(double ms) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3) << ms << " мс";
+    return out.str();
+}
+
+void testSortTiming() {
+    std::cout << "=========== ТУРНИРНЫЕ СОРТИРОВКИ: 15000 ЭЛЕМЕНТОВ ===========\n\n";
+
+    const int n = 15000;
+    std::mt19937 rng(15000);
+    std::uniform_int_distribution<int> value(-1000000, 1000000);
+    std::vector<int> input(n);
+    for (int& x : input) x = value(rng);
+
+    std::vector<int> expected = input;
+    std::sort(expected.begin(), expected.end());
+
+    std::vector<int> a = input;
+    double msFull = timeSortMs(a, [](std::vector<int>& v) {
+        ArrayBinaryTree<int>::tournamentSort(v);
+    });
+
+    std::vector<int> b = input;
+    double msSimple = timeSortMs(b, [](std::vector<int>& v) {
+        ArrayBinaryTree<int>::tournamentSortSimple(v);
+    });
+
+    check("tournamentSort       (номера участников): " + formatMs(msFull), a == expected);
+    check("tournamentSortSimple (сами числа):        " + formatMs(msSimple), b == expected);
+    std::cout << "\n";
+}
+
 // ---------------- Вставка и удаление (тот же сценарий, что в задаче 1) ----------------
 void testInsertRemove() {
     std::cout << "=========== ВСТАВКА И УДАЛЕНИЕ ===========\n\n";
@@ -301,5 +400,7 @@ int main() {
     testSameAsPointerTree();
     testGetByIndex();
     testTournamentSort();
+    testTournamentSortSimple();
+    testSortTiming();
     return 0;
 }
