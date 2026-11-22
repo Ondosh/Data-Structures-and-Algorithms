@@ -213,8 +213,55 @@ void testTournamentSortSimple() {
     std::cout << "\n";
 }
 
-// ---------------- Обе турнирные сортировки на 15000 элементах, с таймером ----------------
-// Обе сортируют ОДИН И ТОТ ЖЕ случайный массив (каждая свою копию),
+// ---------------- Пирамидальная сортировка ----------------
+void checkHeapSort(const std::string& name, std::vector<int> arr) {
+    std::vector<int> expected = arr;
+    std::sort(expected.begin(), expected.end());
+    ArrayBinaryTree<int>::heapSort(arr);
+    check(name, arr, expected);
+}
+
+void testHeapSort() {
+    std::cout << "=========== ПИРАМИДАЛЬНАЯ СОРТИРОВКА ===========\n\n";
+
+    std::cout << "Пошагово для [5, 3, 8, 1, 9] (пирамида по уровням, после \"|\" — готовый хвост):\n";
+    std::vector<int> demo = {5, 3, 8, 1, 9};
+    ArrayBinaryTree<int>::heapSort(demo, true);
+    check("результат", demo, {1, 3, 5, 8, 9});
+    std::cout << "\n";
+
+    checkHeapSort("обычный          ", {5, 3, 8, 1, 9, 2, 7});
+    checkHeapSort("уже отсортирован ", {1, 2, 3, 4, 5});
+    checkHeapSort("в обратном порядке", {5, 4, 3, 2, 1});
+    checkHeapSort("с повторами      ", {4, 1, 4, 2, 1, 4});
+    checkHeapSort("отрицательные    ", {0, -3, 7, -1, -3});
+    checkHeapSort("все одинаковые   ", {7, 7, 7, 7});
+    checkHeapSort("два элемента     ", {2, 1});
+    checkHeapSort("один элемент     ", {42});
+    checkHeapSort("пустой           ", {});
+
+    std::vector<std::string> words = {"груша", "яблоко", "инжир", "банан"};
+    ArrayBinaryTree<std::string>::heapSort(words);
+    check("строки: банан груша инжир яблоко",
+          words == std::vector<std::string>{"банан", "груша", "инжир", "яблоко"});
+
+    std::mt19937 rng(31337);
+    std::uniform_int_distribution<int> value(-1000, 1000);
+    bool allOk = true;
+    for (int size = 0; size <= 300; ++size) {   // все размеры от 0 до 300
+        std::vector<int> arr(size);
+        for (int& x : arr) x = value(rng);
+        std::vector<int> expected = arr;
+        std::sort(expected.begin(), expected.end());
+        ArrayBinaryTree<int>::heapSort(arr);
+        if (arr != expected) allOk = false;
+    }
+    check("случайные массивы всех размеров 0..300 совпадают с std::sort", allOk);
+    std::cout << "\n";
+}
+
+// ---------- Турнирные и пирамидальная сортировки на 15000 элементах, с таймером ----------
+// Все сортируют ОДИН И ТОТ ЖЕ случайный массив (каждая свою копию),
 // результат сверяется с std::sort, время меряется std::chrono::steady_clock.
 template <typename Sort>
 double timeSortMs(std::vector<int>& arr, Sort sort) {
@@ -232,7 +279,7 @@ std::string formatMs(double ms) {
 }
 
 void testSortTiming() {
-    std::cout << "=========== ТУРНИРНЫЕ СОРТИРОВКИ: 15000 ЭЛЕМЕНТОВ ===========\n\n";
+    std::cout << "=========== СОРТИРОВКИ НА 15000 ЭЛЕМЕНТАХ ===========\n\n";
 
     const int n = 15000;
     std::mt19937 rng(15000);
@@ -255,6 +302,12 @@ void testSortTiming() {
 
     check("tournamentSort       (номера участников): " + formatMs(msFull), a == expected);
     check("tournamentSortSimple (сами числа):        " + formatMs(msSimple), b == expected);
+
+    std::vector<int> c = input;
+    double msHeap = timeSortMs(c, [](std::vector<int>& v) {
+        ArrayBinaryTree<int>::heapSort(v);
+    });
+    check("heapSort             (пирамида):          " + formatMs(msHeap), c == expected);
     std::cout << "\n";
 }
 
@@ -401,6 +454,7 @@ int main() {
     testGetByIndex();
     testTournamentSort();
     testTournamentSortSimple();
+    testHeapSort();
     testSortTiming();
     return 0;
 }
