@@ -311,6 +311,56 @@ void testSortTiming() {
     std::cout << "\n";
 }
 
+// ---------------- Пирамидальная сортировка на 15000 элементах, разные входы ----------------
+// Пирамидальная сортировка работает за O(n log n) на ЛЮБЫХ данных — у неё
+// нет плохого случая. Проверяем это на пяти видах массивов по 15000 чисел:
+// каждый сверяется с std::sort, время меряется таймером.
+void testHeapSortLarge() {
+    std::cout << "=========== ПИРАМИДАЛЬНАЯ СОРТИРОВКА: 15000 ЭЛЕМЕНТОВ ===========\n\n";
+
+    const int n = 15000;
+    std::mt19937 rng(42);
+
+    std::vector<int> random(n);
+    std::uniform_int_distribution<int> anyValue(-1000000, 1000000);
+    for (int& x : random) x = anyValue(rng);
+
+    std::vector<int> ascending(n);
+    for (int i = 0; i < n; ++i) ascending[i] = i;
+
+    std::vector<int> descending(n);
+    for (int i = 0; i < n; ++i) descending[i] = n - i;
+
+    std::vector<int> allEqual(n, 7);
+
+    std::vector<int> manyDuplicates(n);
+    std::uniform_int_distribution<int> fewValues(0, 9);   // всего 10 разных чисел
+    for (int& x : manyDuplicates) x = fewValues(rng);
+
+    struct Case {
+        std::string name;
+        std::vector<int> data;
+    };
+    std::vector<Case> cases = {
+        {"случайные          ", random},
+        {"уже отсортированный", ascending},
+        {"обратный порядок   ", descending},
+        {"все одинаковые     ", allEqual},
+        {"много повторов     ", manyDuplicates},
+    };
+
+    for (Case& c : cases) {
+        std::vector<int> expected = c.data;
+        std::sort(expected.begin(), expected.end());
+
+        double ms = timeSortMs(c.data, [](std::vector<int>& v) {
+            ArrayBinaryTree<int>::heapSort(v);
+        });
+        check(c.name + ": " + formatMs(ms), c.data == expected);
+    }
+    std::cout << "\n";
+}
+
 // ---------------- Вставка и удаление (тот же сценарий, что в задаче 1) ----------------
 void testInsertRemove() {
     std::cout << "=========== ВСТАВКА И УДАЛЕНИЕ ===========\n\n";
@@ -456,5 +506,6 @@ int main() {
     testTournamentSortSimple();
     testHeapSort();
     testSortTiming();
+    testHeapSortLarge();
     return 0;
 }
