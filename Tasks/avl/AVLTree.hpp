@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <vector>
+#include <initializer_list>
 #include <algorithm> // std::max
 #include <cstdlib>   // std::abs
 
@@ -330,8 +331,33 @@ private:
         return realHeight;
     }
 
+    // Поиск узла по значению (как в BST). nullptr, если такого значения нет.
+    Node* findNode(const T& value) const {
+        Node* current = root_;
+        while (current) {
+            if (value < current->data) {
+                current = current->left;
+            } else if (current->data < value) {
+                current = current->right;
+            } else {
+                return current;
+            }
+        }
+        return nullptr;
+    }
+
 public:
+    // ---------------------------------------------------------------
+    // КОНСТРУКТОРЫ
+    // ---------------------------------------------------------------
+    // AVLTree<int> a;              — пустое дерево
+    // AVLTree<int> b{1, 2, 3};     — сразу с элементами: каждый вставляется
+    //                                через insert, со всеми поворотами
     AVLTree() : root_(nullptr), size_(0), trace_(false) {}
+
+    AVLTree(std::initializer_list<T> values) : root_(nullptr), size_(0), trace_(false) {
+        for (const T& v : values) insert(v);
+    }
 
     ~AVLTree() {
         clearRecursive(root_);
@@ -352,17 +378,31 @@ public:
     // от корня был коротким, сам алгоритм не меняется.
     // ---------------------------------------------------------------
     bool contains(const T& value) const {
-        Node* current = root_;
-        while (current) {
-            if (value < current->data) {
-                current = current->left;
-            } else if (current->data < value) {
-                current = current->right;
-            } else {
-                return true;
-            }
+        return findNode(value) != nullptr;
+    }
+
+    // ---------------------------------------------------------------
+    // ДЕТИ УЗЛА — чтобы после вставки/удаления видеть, кто чей ребёнок.
+    // ---------------------------------------------------------------
+    // Пример: вставили 1, 2, 3 -> поворот -> printChildren(2) печатает
+    //   2 (корень): левый ребёнок 1, правый ребёнок 3
+    void printChildren(const T& value) const {
+        Node* node = findNode(value);
+        std::cout << "  " << value;
+        if (!node) {
+            std::cout << ": такого числа в дереве нет\n";
+            return;
         }
-        return false;
+        if (node == root_) std::cout << " (корень)";
+
+        std::cout << ": левый ребёнок ";
+        if (node->left) std::cout << node->left->data;
+        else std::cout << "нет";
+
+        std::cout << ", правый ребёнок ";
+        if (node->right) std::cout << node->right->data;
+        else std::cout << "нет";
+        std::cout << "\n";
     }
 
     // ---------------------------------------------------------------
