@@ -3,6 +3,7 @@
 #include <iostream>
 #include <list>
 #include <string>
+#include <utility>
 #include <vector>
 
 // =========================================================================
@@ -91,8 +92,14 @@ private:
             std::cout << "  таблица заполнена больше чем на 75% -> растёт: было ячеек "
                       << old.size() << ", стало " << buckets_.size() << "\n";
 
-        for (Chain& chain : old)
-            for (Entry& entry : chain) buckets_[indexOf(entry.key)].push_back(entry);
+        // splice переносит сам узел списка, а не копирует его. Поэтому
+        // указатели, которые вернул find, после роста остаются верными.
+        for (Chain& chain : old) {
+            while (!chain.empty()) {
+                Chain& target = buckets_[indexOf(chain.front().key)];
+                target.splice(target.end(), chain, chain.begin());
+            }
+        }
     }
 
 public:
@@ -124,6 +131,22 @@ public:
         for (Entry& entry : buckets_[indexOf(key)])
             if (entry.key == key) return &entry.value;
         return nullptr;
+    }
+
+    // То же для таблицы, которую нельзя менять (const)
+    const V* find(const K& key) const {
+        for (const Entry& entry : buckets_[indexOf(key)])
+            if (entry.key == key) return &entry.value;
+        return nullptr;
+    }
+
+    // Все пары "ключ, значение" одним массивом. Порядок — как в ячейках,
+    // то есть не по алфавиту и не по времени добавления.
+    std::vector<std::pair<K, V>> entries() const {
+        std::vector<std::pair<K, V>> result;
+        for (const Chain& chain : buckets_)
+            for (const Entry& entry : chain) result.push_back({entry.key, entry.value});
+        return result;
     }
 
     bool contains(const K& key) const {
